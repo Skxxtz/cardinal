@@ -1,4 +1,4 @@
-use pulldown_cmark::{html, Options, Parser};
+use pulldown_cmark::{html, Options, Parser, Event};
 use serde::Serialize;
 
 #[derive(Default, Clone, Debug, Serialize)]
@@ -21,17 +21,19 @@ impl Card {
     pub fn is_empty(&self) -> bool {
         self.title.is_empty() || (self.front.is_empty() && self.back.is_empty())
     }
+
     pub fn convert(&mut self) {
-        let options = Options::all();
-
-        let parser = Parser::new_ext(&self.front, options);
-        let mut html_output = String::new();
-        html::push_html(&mut html_output, parser);
-        self.front = html_output.clone();
-
-        let parser = Parser::new_ext(&self.back, options);
-        html_output.clear();
-        html::push_html(&mut html_output, parser);
-        self.back = html_output;
+        self.front = md_to_html(&self.front);
+        self.back = md_to_html(&self.back);
     }
+}
+
+fn md_to_html(md: &str) -> String {
+    let parser = Parser::new_ext(md, Options::all()).map(|ev| match ev {
+        Event::SoftBreak => Event::HardBreak,
+        e => e,
+    });
+    let mut out = String::new();
+    html::push_html(&mut out, parser);
+    out
 }
